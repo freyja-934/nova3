@@ -8,8 +8,10 @@ import { NextResponse } from 'next/server'
 // Two pagers share this number: Lazer (the original) and Cloaked. A text goes
 // to Cloaked when it starts with "c " / "c:" / "cloaked", or when the newest
 // text the number sent the owner was tagged "[Cloaked]". "l " / "lazer"
-// forces Lazer. Anything else goes to Lazer, so with the Cloaked vars unset
-// this behaves exactly as before.
+// forces Lazer. Reminders the owner gives themselves ("remind me ...",
+// "todo ...", "reminder: ...") always go to Lazer, which keeps the personal
+// to-do list, unless they start with the Cloaked prefix. Anything else goes to
+// Lazer, so with the Cloaked vars unset this behaves exactly as before.
 //
 // Env vars (set in Vercel):
 //   SMS_WEBHOOK_SECRET         must match the ?key= on the webhook URL set in Twilio
@@ -31,6 +33,7 @@ const EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>
 
 const CLOAKED_PREFIX = /^(cloaked|c)(:\s*|\s+)/i
 const LAZER_PREFIX = /^(lazer|l)(:\s*|\s+)/i
+const REMINDER = /^(remind me|reminder|todo|to-do|to do)\b/i
 const CLOAKED_TAG = '[Cloaked]'
 
 type Pager = 'lazer' | 'cloaked'
@@ -67,6 +70,7 @@ async function choosePager(body: string, accountSid: string, ourNumber: string, 
   if (!cloakedReady) return { pager: 'lazer', text: body }
   if (CLOAKED_PREFIX.test(body)) return { pager: 'cloaked', text: body.replace(CLOAKED_PREFIX, '').trim() || body }
   if (LAZER_PREFIX.test(body)) return { pager: 'lazer', text: body.replace(LAZER_PREFIX, '').trim() || body }
+  if (REMINDER.test(body)) return { pager: 'lazer', text: body }
   const last = await lastOutboundText(accountSid, ourNumber, owner)
   return { pager: last.includes(CLOAKED_TAG) ? 'cloaked' : 'lazer', text: body }
 }
